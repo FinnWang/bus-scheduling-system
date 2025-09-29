@@ -1,0 +1,138 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Driver {
+  id         String   @id @default(cuid())
+  employeeId String   @unique @map("employee_id")
+  name       String
+  licenseType String  @map("license_type")
+  status     String @default("available")
+  shiftGroupId String? @map("shift_group_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  shiftGroup ShiftGroup? @relation(fields: [shiftGroupId], references: [id])
+  schedules Schedule[]
+  driverBusTeams DriverBusTeam[]
+
+  @@map("drivers")
+}
+
+
+
+model Bus {
+  id          String   @id @default(cuid())
+  plateNumber String   @unique @map("plate_number")
+  model       String
+  seats       Int
+  status      String @default("available")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  schedules Schedule[]
+  driverBusTeams DriverBusTeam[]
+
+  @@map("buses")
+}
+
+
+
+model Shift {
+  id        String    @id @default(cuid())
+  name      String
+  startTime String    @map("start_time")
+  endTime   String    @map("end_time")
+  shiftType String @map("shift_type")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  schedules Schedule[]
+
+  @@map("shifts")
+}
+
+
+
+// 班別組 - 可以包含多個時間段
+model ShiftGroup {
+  id          String   @id @default(cuid())
+  name        String   // A班, B班, C班, 三拆班
+  description String?  // 班別描述
+  color       String   @default("#3B82F6") // 顯示顏色
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  timeSlots ShiftTimeSlot[]
+  drivers   Driver[]
+
+  @@map("shift_groups")
+}
+
+// 班別時間段 - 一個班別可以有多個時間段
+model ShiftTimeSlot {
+  id           String   @id @default(cuid())
+  shiftGroupId String   @map("shift_group_id")
+  startTime    String   @map("start_time") // HH:mm 格式
+  endTime      String   @map("end_time")   // HH:mm 格式
+  dayOfWeek    Int?     @map("day_of_week") // 0-6, null表示每天
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  // Relations
+  shiftGroup ShiftGroup @relation(fields: [shiftGroupId], references: [id], onDelete: Cascade)
+
+  @@map("shift_time_slots")
+}
+
+// 司機-公車組合
+model DriverBusTeam {
+  id        String   @id @default(cuid())
+  name      String   // 組合名稱，例如: "A組-王大明-ABC1234"
+  driverId  String   @map("driver_id")
+  busId     String   @map("bus_id")
+  isActive  Boolean  @default(true)
+  priority  Int      @default(1) // 優先級，數字越小優先級越高
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  bus    Bus    @relation(fields: [busId], references: [id], onDelete: Cascade)
+
+  @@unique([driverId, busId])
+  @@map("driver_bus_teams")
+}
+
+model Schedule {
+  id        String         @id @default(cuid())
+  date      DateTime
+  driverId  String         @map("driver_id")
+  busId     String         @map("bus_id")
+  shiftId   String         @map("shift_id")
+  startTime DateTime       @map("start_time")
+  endTime   DateTime       @map("end_time")
+  status    String @default("scheduled")
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  // Relations
+  driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  bus    Bus    @relation(fields: [busId], references: [id], onDelete: Cascade)
+  shift  Shift  @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+
+  @@map("schedules")
+}
+
